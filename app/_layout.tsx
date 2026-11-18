@@ -410,6 +410,14 @@ function AppRoot() {
           options={{ animation: 'slide_from_right' }}
         />
         <Stack.Screen
+          name="gramer/index"
+          options={{ animation: 'slide_from_right' }}
+        />
+        <Stack.Screen
+          name="gramer/[id]"
+          options={{ animation: 'slide_from_right' }}
+        />
+        <Stack.Screen
           name="senaryolar/index"
           options={{ animation: 'slide_from_right' }}
         />
