@@ -328,7 +328,7 @@ export function buildLearningReport(input: ReportInput): LearningReport {
     const all = input.scenarios.filter(scenario => scenario.level === lv);
     return {
       level: lv,
-      locked: LEVELS.indexOf(lv) > LEVELS.indexOf(level),
+      locked: LEVELS.indexOf(lv) > LEVELS.indexOf(level === 'B2' ? 'B1' : level), // B2'de senaryo satırı yok; B2 kullanıcısı B1'e kadar açık
       completed: rowsByScenario.filter(row => row.level === lv).length,
       total: all.length,
     };

@@ -251,7 +251,11 @@ export const GRAMMAR_LESSONS: GrammarLesson[] = [
   },
 ];
 
-const LEVEL_ORDER: Level[] = ['A1', 'A2', 'B1'];
+// B2 için gramer dersi yoktur: B2 kullanıcısı tüm A1–B1 derslerine erişir, sekme olarak B1'de kalır.
+const LEVEL_ORDER: Level[] = ['A1', 'A2', 'B1', 'B2'];
+
+export const toGrammarLevel = (level: Level | null | undefined): Level =>
+  level === 'B2' ? 'B1' : level === 'A1' || level === 'A2' || level === 'B1' ? level : 'A1';
 
 export function isGrammarLevelLocked(lessonLevel: Level, userLevel: Level | null | undefined): boolean {
   const userIndex = LEVEL_ORDER.indexOf(userLevel ?? 'A1');

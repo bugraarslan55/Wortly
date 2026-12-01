@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon } from '../../components/app-icon';
-import { GRAMMAR_LESSONS, isGrammarLevelLocked } from '../../constants/grammar';
+import { GRAMMAR_LESSONS, isGrammarLevelLocked, toGrammarLevel } from '../../constants/grammar';
 import { BorderRadius, Spacing } from '../../constants/theme';
 import { makeStyles, useColors } from '../../hooks/use-theme';
 import { useUserStore } from '../../store';
@@ -16,7 +16,7 @@ export default function GrammarIndexScreen() {
   const colors = useColors();
   const router = useRouter();
   const profileLevel = useUserStore(state => state.profile?.level);
-  const userLevel: Level = LEVELS.includes(profileLevel as Level) ? profileLevel as Level : 'A1';
+  const userLevel: Level = toGrammarLevel(profileLevel);
   const [activeLevel, setActiveLevel] = useState<Level>(userLevel);
   const [notice, setNotice] = useState('');
   const shownLevel = isGrammarLevelLocked(activeLevel, userLevel) ? userLevel : activeLevel;

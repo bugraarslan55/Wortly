@@ -17,6 +17,7 @@ const LEVELS: { key: Level; label: string; subtitle: string; desc: string }[] = 
   { key: 'A1', label: 'A1', subtitle: 'Başlangıç', desc: 'Temel kelime dağarcığı' },
   { key: 'A2', label: 'A2', subtitle: 'Temel', desc: 'Günlük konuşma kelimeleri' },
   { key: 'B1', label: 'B1', subtitle: 'Orta', desc: 'Bağımsız dil kullanımı' },
+  { key: 'B2', label: 'B2', subtitle: 'Orta-ileri', desc: 'İş ve meslek Almancası' },
 ];
 
 export default function OnboardingScreen() {

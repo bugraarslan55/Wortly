@@ -67,7 +67,7 @@ export interface RecommendationInput {
   allowedTopicIds: readonly string[];
 }
 
-const LEVEL_ORDER: Level[] = ['A1', 'A2', 'B1'];
+const LEVEL_ORDER: Level[] = ['A1', 'A2', 'B1', 'B2'];
 const isLocked = (scenarioLevel: Level, userLevel: Level) => LEVEL_ORDER.indexOf(scenarioLevel) > LEVEL_ORDER.indexOf(userLevel);
 
 function dayNumber(dayKey: string): number {

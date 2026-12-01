@@ -63,7 +63,7 @@ export default function DinleSecScreen() {
   const sessionQuestions = useMemo(() => {
     const sourceWords = topic ? topic.words : customWordList;
     const isSupported = topic
-      ? topic.level === 'A1' || topic.level === 'A2' || topic.level === 'B1'
+      ? topic.level === 'A1' || topic.level === 'A2' || topic.level === 'B1' || topic.level === 'B2'
       : customWordList.length >= 4;
 
     if (!isSupported || sourceWords.length < 4) {
