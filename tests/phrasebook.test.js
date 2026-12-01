@@ -146,8 +146,8 @@ test('seviye filtresi tek başına ve aramayla birlikte çalışır', () => {
   assert.deepEqual(germans(P.filterPhrases(SAMPLE, { query: '', level: 'A2' })), ['Ich hätte gern einen Termin.']);
   assert.equal(P.filterPhrases(SAMPLE, { query: 'sie', level: 'B1' }).length, 0);
   assert.equal(P.filterPhrases(SAMPLE, { query: 'sie', level: 'A1' }).length, 1);
-  assert.deepEqual(P.levelCounts(SAMPLE), { all: 3, A1: 1, A2: 1, B1: 1 });
-  assert.deepEqual(P.levelCounts([]), { all: 0, A1: 0, A2: 0, B1: 0 });
+  assert.deepEqual(P.levelCounts(SAMPLE), { all: 3, A1: 1, A2: 1, B1: 1, B2: 0 });
+  assert.deepEqual(P.levelCounts([]), { all: 0, A1: 0, A2: 0, B1: 0, B2: 0 });
 });
 
 test('filtre girdiyi değiştirmez ve bozuk girdiyle çökmez', () => {

@@ -26,7 +26,7 @@ export default function DinleYazScreen() {
   const { words: customWords, reviewStates, updateMastery } = useWordStore();
   const customWordList = useMemo(() => customWords.filter(word => word.isCustom), [customWords]);
   const isSupportedTopic = topic
-    ? topic.level === 'A1' || topic.level === 'A2' || topic.level === 'B1'
+    ? topic.level === 'A1' || topic.level === 'A2' || topic.level === 'B1' || topic.level === 'B2'
     : customWordList.length > 0;
   const { startSession, saveSession } = useSessionStore();
   const sessionWords = useMemo(() => {

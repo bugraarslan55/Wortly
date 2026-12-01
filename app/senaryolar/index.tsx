@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useUserStore } from '../../store';
 import { useOwnScenarioResults } from '../../components/use-achievements';
 import {
-  getScenarioMeta, getScenariosForLevel, isScenarioLevelLocked, Scenario, SCENARIO_LEVELS,
+  getScenarioMeta, getScenariosForLevel, isScenarioLevelLocked, Scenario, SCENARIO_LEVELS, toScenarioLevel,
 } from '../../constants/scenarios';
 import { countQuestions, isPlayableScenario, scenarioHistory, ScenarioHistory } from '../../utils/scenario-engine';
 import { Spacing, BorderRadius, Shadows } from '../../constants/theme';
@@ -19,7 +19,7 @@ export default function ScenariosScreen() {
   const router = useRouter();
   const { profile } = useUserStore();
   const scenarioResults = useOwnScenarioResults();
-  const userLevel: Level = SCENARIO_LEVELS.includes(profile?.level as Level) ? (profile!.level as Level) : 'A1';
+  const userLevel: Level = toScenarioLevel(profile?.level);
   const [activeLevel, setActiveLevel] = useState<Level>(userLevel);
   const [lockedNotice, setLockedNotice] = useState('');
 

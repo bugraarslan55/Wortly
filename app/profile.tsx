@@ -29,11 +29,12 @@ import {
 } from '../utils/progress-stats';
 import { goBack } from '../utils/safe-back';
 
-const LEVELS: Level[] = ['A1', 'A2', 'B1'];
+const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2'];
 const LEVEL_DESCRIPTIONS: Record<Level, string> = {
   A1: 'Başlangıç',
   A2: 'Temel',
   B1: 'Orta',
+  B2: 'İş ve meslek Almancası',
 };
 
 function getInitials(name: string, email: string) {

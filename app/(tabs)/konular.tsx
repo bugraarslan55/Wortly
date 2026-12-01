@@ -15,7 +15,7 @@ import { moveTopicFirst } from '../../utils/topic-order';
 import { AppIcon } from '../../components/app-icon';
 import { EmptyState, IconTile, ScreenHeader, SearchField, SegmentedControl } from '../../components/ui';
 
-const LEVEL_TABS: Level[] = ['A1', 'A2', 'B1'];
+const LEVEL_TABS: Level[] = ['A1', 'A2', 'B1', 'B2'];
 
 export default function KonularScreen() {
   const styles = useStyles();
@@ -33,7 +33,7 @@ export default function KonularScreen() {
   }, [safeInitialLevel]);
   const [search, setSearch] = useState('');
 
-  const allTopics = useMemo(() => getTopicsForLevel('B1'), []); // A1 + A2 + B1 (yayın kapsamı)
+  const allTopics = useMemo(() => getTopicsForLevel('B2'), []); // A1 + A2 + B1 + B2 (yayın kapsamı)
 
   const filteredTopics = useMemo(() => {
     const levelTopics = allTopics.filter(t => t.level === activeLevel);
@@ -46,7 +46,7 @@ export default function KonularScreen() {
   }, [allTopics, activeLevel, search]);
 
   const isLevelLocked = (level: Level) => {
-    const order: Level[] = ['A1', 'A2', 'B1'];
+    const order: Level[] = ['A1', 'A2', 'B1', 'B2'];
     return order.indexOf(level) > order.indexOf(profile?.level || 'A1');
   };
 

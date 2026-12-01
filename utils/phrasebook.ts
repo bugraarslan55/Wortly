@@ -148,7 +148,7 @@ export function filterPhrases(
 }
 
 export function levelCounts(items: readonly Phrase[] | null | undefined): Record<LevelFilter, number> {
-  const counts: Record<LevelFilter, number> = { all: 0, A1: 0, A2: 0, B1: 0 };
+  const counts: Record<LevelFilter, number> = { all: 0, A1: 0, A2: 0, B1: 0, B2: 0 };
   const list: readonly Phrase[] = Array.isArray(items) ? items : [];
   for (const item of list) {
     counts.all += 1;

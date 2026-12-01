@@ -55,6 +55,10 @@ function parseTables(sql) {
   return tables;
 }
 const TABLES = parseTables(allSql);
+// Sonradan eklenen CHECK kısıtları (ör. B2 seviyesi) şema denetimine yansıtılır.
+for (const m of allSql.matchAll(/alter\s+table\s+public\.(\w+)\s+add\s+constraint\s+\w+\s+check\s*\(\s*(\w+)\s+in\s*\(([^)]*)\)\s*\)/gi)) {
+  if (TABLES[m[1]]) TABLES[m[1]].checks[m[2]] = m[3].split(',').map(v => v.trim().replace(/^'|'$/g, ''));
+}
 
 function grantsOf(table) {
   const ops = new Set();
@@ -99,8 +103,8 @@ const csv = (text) => text.split(',').map(s => s.trim()).filter(Boolean);
 const stringConst = (name) => store.match(new RegExp(`const ${name} = '([^']*)'`))[1];
 const unionValues = (typeName) => Array.from(read('types', 'index.ts').match(new RegExp(`export type ${typeName} = ([^;]*);`))[1].matchAll(/'([^']*)'/g)).map(m => m[1]);
 
-test('migration dosyaları zaman damgasına göre sıralı ve benzersiz; beklenen 7 dosya var', () => {
-  assert.equal(migrationFiles.length, 7);
+test('migration dosyaları zaman damgasına göre sıralı ve benzersiz; beklenen 8 dosya var', () => {
+  assert.equal(migrationFiles.length, 8);
   const stamps = migrationFiles.map(f => f.split('_')[0]);
   assert.deepEqual([...stamps].sort(), stamps);
   assert.equal(new Set(stamps).size, stamps.length);
