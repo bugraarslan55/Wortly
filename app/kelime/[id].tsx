@@ -24,6 +24,8 @@ import { findDuplicateCustomWord, MAX_EXAMPLE_LENGTH } from '../../utils/word-va
 import { getArticlePalette } from '../../constants/article-colors';
 import { getGermanSpeechText } from '../../utils/german-speech';
 import { goBack } from '../../utils/safe-back';
+import { UsagePatternsCard } from '../../components/usage-patterns-card';
+import { getWordPatterns } from '../../utils/word-patterns';
 
 const MASTERY_LABELS = ['Yeni', 'Öğreniliyor', 'Bilinçli', 'Öğrenildi'];
 const ARTICLES: Article[] = ['der', 'die', 'das', ''];
@@ -347,6 +349,9 @@ export default function KelimeDetayScreen() {
             )}
           </View>
         )}
+
+        {/* Tipik Kullanım Kalıpları (A1–B2); A1–B1'de eşleşme kimlikten bağımsız (seviye + yazılış). Kalıbı olmayan kelimede kart çizilmez */}
+        {!isEditing && <UsagePatternsCard patterns={getWordPatterns(word)} />}
 
         {/* Pronunciation recording (device-only) */}
         {!isEditing && <PronunciationRecorder word={word} />}

@@ -1008,10 +1008,10 @@ export const useUserStore = create<UserStore>((set, get) => ({
       const profile: UserProfile = (await parseStored<UserProfile>(raw, KEYS.PROFILE, DEFAULT_PROFILE)) ?? DEFAULT_PROFILE;
       const profileOwner = await safeGetItem(KEYS.PROFILE_OWNER);
 
-      // Migrasyon: yayın kapsamı artık A1/A2/B1. Geçersiz/tanınmayan bir
+      // Migrasyon: yayın kapsamı artık A1/A2/B1/B2. Geçersiz/tanınmayan bir
       // seviye varsa güvenli biçimde A2'ye normalize edilir ve kalıcı olarak
       // geri yazılır.
-      if (profile.level !== 'A1' && profile.level !== 'A2' && profile.level !== 'B1') {
+      if (profile.level !== 'A1' && profile.level !== 'A2' && profile.level !== 'B1' && profile.level !== 'B2') {
         profile.level = 'A2';
         await safeSetItem(KEYS.PROFILE, JSON.stringify(profile));
       }

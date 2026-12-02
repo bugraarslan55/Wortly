@@ -2,6 +2,7 @@ import { Topic, Word } from '../types';
 import { GOETHE_A1_TOPIC } from './goethe-a1';
 import { GOETHE_A2_TOPIC } from './goethe-a2';
 import { GOETHE_B1_TOPIC } from './goethe-b1';
+import { B2_TOPICS } from './b2-business';
 
 // Helper: geçici ID üretici. assignDeterministicIds() ile sayfa yenilense de
 // değişmeyen, topicId + kelimeye dayalı kararlı ID'lerle değiştirilir.
@@ -265,13 +266,15 @@ assignDeterministicIds(A1_TOPICS.filter(t => t.id !== GOETHE_A1_TOPIC.id));
 assignDeterministicIds(A2_TOPICS);
 assignDeterministicIds(B1_TOPICS.filter(t => t.id !== GOETHE_B1_TOPIC.id));
 
-export const ALL_TOPICS: Topic[] = [...A1_TOPICS, ...A2_TOPICS, ...B1_TOPICS];
+// B2 (İş ve Meslek Almancası) kelimeleri constants/b2-business.ts içinde, kendi kararlı kimlikleriyle gelir.
+export const ALL_TOPICS: Topic[] = [...A1_TOPICS, ...A2_TOPICS, ...B1_TOPICS, ...B2_TOPICS];
 
 export const getTopicsForLevel = (level: string): Topic[] => {
   switch (level) {
     case 'A1': return A1_TOPICS;
     case 'A2': return [...A1_TOPICS, ...A2_TOPICS];
-    case 'B1': return ALL_TOPICS;
+    case 'B1': return [...A1_TOPICS, ...A2_TOPICS, ...B1_TOPICS];
+    case 'B2': return ALL_TOPICS;
     default: return A1_TOPICS;
   }
 };

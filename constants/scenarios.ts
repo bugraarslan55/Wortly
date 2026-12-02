@@ -59,8 +59,14 @@ export interface Scenario {
 
 export const SCENARIO_LEVELS: Level[] = ['A1', 'A2', 'B1'];
 
+// B2 için henüz senaryo yoktur: B2 kullanıcısı tüm A1–B1 senaryolarına erişir, sekme olarak B1'de kalır.
+const SCENARIO_LEVEL_ORDER: Level[] = [...SCENARIO_LEVELS, 'B2'];
+
+export const toScenarioLevel = (level: Level | undefined): Level =>
+  level === 'B2' ? 'B1' : SCENARIO_LEVELS.includes(level as Level) ? (level as Level) : 'A1';
+
 export const isScenarioLevelLocked = (level: Level, userLevel: Level | undefined): boolean =>
-  SCENARIO_LEVELS.indexOf(level) > SCENARIO_LEVELS.indexOf(userLevel ?? 'A1');
+  SCENARIO_LEVEL_ORDER.indexOf(level) > SCENARIO_LEVEL_ORDER.indexOf(userLevel ?? 'A1');
 
 export const SCENARIOS: Scenario[] = [
   // ─── A1 ───────────────────────────────────────────────────────────────────

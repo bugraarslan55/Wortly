@@ -40,6 +40,8 @@ export function ColoredGermanPlural({
 }) {
   const colors = useColors();
   const pluralWithoutArticle = plural.trim().replace(/^die\s+/i, '');
+  // '-' = çoğulu olmayan isim (ör. sayılamayan kavramlar): "Çoğul: die -" gösterilmez.
+  if (plural.trim() === '-') return null;
 
   return (
     <Text style={style}>

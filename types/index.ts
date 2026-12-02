@@ -1,6 +1,6 @@
 // Wortly — Veri Tipleri
 
-export type Level = 'A1' | 'A2' | 'B1';
+export type Level = 'A1' | 'A2' | 'B1' | 'B2';
 export type Article = 'der' | 'die' | 'das' | '';
 export type MasteryLevel = 0 | 1 | 2 | 3;
 export type ExerciseType = 'flashcard' | 'yazma' | 'dogru-yanlis' | 'dinle-sec' | 'dinle-yaz' | 'bosluk' | 'cumle';
