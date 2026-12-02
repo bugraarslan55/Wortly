@@ -3,14 +3,13 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton, SecondaryButton } from '../../components/ui';
-import { getGrammarLesson, isGrammarLevelLocked } from '../../constants/grammar';
+import { getGrammarLesson, isGrammarLevelLocked, toGrammarLevel } from '../../constants/grammar';
 import { BorderRadius, Spacing } from '../../constants/theme';
 import { makeStyles } from '../../hooks/use-theme';
 import { useUserStore } from '../../store';
 import type { Level } from '../../types';
 import { GrammarQuizState, nextGrammarQuestion, selectGrammarAnswer, startGrammarQuiz } from '../../utils/grammar-quiz';
 
-const LEVELS: Level[] = ['A1', 'A2', 'B1'];
 
 export default function GrammarLessonScreen() {
   const styles = useStyles();
@@ -19,7 +18,7 @@ export default function GrammarLessonScreen() {
   const lessonId = typeof id === 'string' ? id : '';
   const lesson = getGrammarLesson(lessonId);
   const profileLevel = useUserStore(state => state.profile?.level);
-  const userLevel: Level = LEVELS.includes(profileLevel as Level) ? profileLevel as Level : 'A1';
+  const userLevel: Level = toGrammarLevel(profileLevel);
   const [quiz, setQuiz] = useState<GrammarQuizState | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
