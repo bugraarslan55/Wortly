@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useSessionStore, useUserStore } from '../../store';
 import { useGermanSpeech } from '../../utils/use-german-speech';
 import { useAuthStore } from '../../store/auth';
@@ -10,14 +10,16 @@ import {
 } from '../../constants/scenarios';
 import {
   answerOption, buildHistory, buildOptions, canContinue as canContinueStep, ChoiceMap, choiceOutcome, createNavigationLock,
-  createOnceGuard, EMPTY_PROGRESS, isLastReviewStep, isPlayableScenario, isReply, learnedPhrases, missedStepIndexes, needsExitConfirm, Option, ProgressMap, ReviewRun, reviewNext,
+  createOnceGuard, EMPTY_PROGRESS, isLastReviewStep, isPlayableScenario, isReply, learnedPhrases, missedStepIndexes, Option, ProgressMap, ReviewRun, reviewNext,
   reviewPrevious, reviewStepIndex, scoreScenario, startReview,
 } from '../../utils/scenario-engine';
+import { createExitPrompt, shouldPreventExit } from '../../utils/scenario-exit';
 import { Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { makeStyles, useColors } from '../../hooks/use-theme';
 import { Level } from '../../types';
 import { AppIcon } from '../../components/app-icon';
 import { PrimaryButton, ProgressBar, SecondaryButton } from '../../components/ui';
+import { VoiceAnswerPanel } from '../../components/voice-answer-panel';
 import { PhraseSaveButton } from '../../components/phrase-save-button';
 import type { PhraseInput } from '../../utils/phrasebook';
 
@@ -104,7 +106,6 @@ function ListenButtons({
 function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) {
   const styles = useStyles();
   const colors = useColors();
-  const navigation = useNavigation();
   const [round, setRound] = useState(0);
   const [mainIndex, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -123,7 +124,12 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
   const { speak: speakText, stop: stopSpeech, speakingRate: speakingMode } = useGermanSpeech();
   const savedRounds = useRef(createOnceGuard<number>());
   const nextLock = useRef(createNavigationLock(NEXT_LOCK_MS));
-  const exitAlertOpenRef = useRef(false);
+  // Kullanıcı "Çık"ı onayladı: çıkış engeli kalkar (kancanın `preventRemove` değeri ile engelleme durumu senkron kalır).
+  const [leaving, setLeaving] = useState(false);
+  const exitPrompt = useRef(createExitPrompt({
+    alert: (title, message, buttons, options) => Alert.alert(title, message, buttons, options),
+    leave: () => setLeaving(true),
+  }));
   const { session } = useAuthStore();
   const { saveScenarioResult } = useSessionStore();
 
@@ -161,36 +167,8 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
   const score = scoreScenario(steps, progress);
 
   // Yarıda çıkış (geri düğmesi, kaydırma hareketi, başlık geri okları): ilerleme varsa onay iste.
-  const confirmRef = useRef(false);
-  confirmRef.current = needsExitConfirm(progress, finished);
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (event) => {
-      if (!confirmRef.current || exitAlertOpenRef.current) {
-        if (confirmRef.current) event.preventDefault();
-        return;
-      }
-      event.preventDefault();
-      exitAlertOpenRef.current = true;
-      Alert.alert(
-        'Senaryodan çıkılsın mı?',
-        'Şu ana kadarki ilerlemen kaydedilmez. Senaryoyu baştan çalışabilirsin.',
-        [
-          { text: 'Devam et', style: 'cancel', onPress: () => { exitAlertOpenRef.current = false; } },
-          {
-            text: 'Çık',
-            style: 'destructive',
-            onPress: () => {
-              exitAlertOpenRef.current = false;
-              confirmRef.current = false;
-              navigation.dispatch(event.data.action);
-            },
-          },
-        ],
-        { cancelable: true, onDismiss: () => { exitAlertOpenRef.current = false; } },
-      );
-    });
-    return unsubscribe;
-  }, [navigation]);
+  // Engellenen çıkış `exitPrompt` ile onaya sunulur; "Çık" engeli kaldırıp eylemi `repeat()` ile sürdürür (SDK 58'de eski çıkış-öncesi olay yok).
+  usePreventRemove(shouldPreventExit(progress, finished, leaving), exitPrompt.current);
 
   useEffect(() => {
     if (!finished || !session?.user.id) return;
@@ -392,6 +370,10 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
           <Text style={styles.promptLabel}>Senin görevin</Text>
           <Text style={styles.promptText}>{item.prompt}</Text>
         </View>
+        {item.voice && (
+          // Adım başına ayrı örnek: adım değişince/ekran kapanınca dinleme durur. Sesle eşleşme dokunarak seçimle aynı yolu kullanır.
+          <VoiceAnswerPanel key={`voice-${index}`} options={item.options} selected={selected} onMatch={handleChoicePress} />
+        )}
         <View style={styles.options} accessibilityLabel="Cevap seçenekleri">
           {item.options.map((option, optionIndex) => {
             const chosen = selected === optionIndex;
@@ -407,7 +389,7 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
                   accessibilityState={{ selected: chosen }}
                 >
                   <View style={[styles.optionLetter, chosen && styles.optionLetterChosen]}>
-                    <Text style={styles.optionLetterText}>{OPTION_LETTERS[optionIndex]}</Text>
+                    <Text style={[styles.optionLetterText, chosen && styles.optionLetterTextChosen]}>{OPTION_LETTERS[optionIndex]}</Text>
                   </View>
                   <View style={styles.choiceTexts}>
                     <Text style={styles.choiceGerman}>{option.german}</Text>
@@ -450,7 +432,7 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
         >
           <Text style={styles.headerBackText}>{review ? '← Sonuç' : '← Geri'}</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{scenario.title}</Text>
+        <Text style={styles.headerTitle} numberOfLines={2}>{scenario.title}</Text>
         <Text
           style={styles.headerProgress}
           accessibilityLabel={`${total} adımın ${position}. adımı`}
@@ -606,7 +588,7 @@ const useStyles = makeStyles(Colors => StyleSheet.create({
   messageText: { fontSize: 15, color: Colors.onSurfaceVariant, textAlign: 'center', lineHeight: 21 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: Spacing.marginMain, height: 52, gap: Spacing.sm,
+    paddingHorizontal: Spacing.marginMain, minHeight: 52, paddingVertical: 4, gap: Spacing.sm,
   },
   headerBack: { minHeight: 44, minWidth: 64, justifyContent: 'center' },
   headerBackText: { fontSize: 15, fontWeight: '600', color: Colors.onSurfaceVariant },
@@ -648,10 +630,12 @@ const useStyles = makeStyles(Colors => StyleSheet.create({
   bubbleUser: { flexGrow: 0, maxWidth: '92%', borderTopLeftRadius: BorderRadius.xl, borderTopRightRadius: 6, borderWidth: 1.5, borderColor: Colors.golden },
   speakerText: { fontSize: 12, fontWeight: '700', color: Colors.secondary, textTransform: 'uppercase' },
   germanText: { fontSize: 20, fontWeight: '700', color: Colors.primary, lineHeight: 28 },
-  listenRow: { flexDirection: 'row', gap: Spacing.sm },
+  // Kısa cümlede balon içeriğe göre daralır: düğmeler kendi içerik genişliğini korur (flexShrink: 0), kalan boşluğu paylaşır
+  // (flexGrow: 1) ve sığmazsa (dar ekran, büyük yazı) alt satıra sarılır; üst üste binmez.
+  listenRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   listenBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-    minHeight: 44, borderRadius: BorderRadius.lg, backgroundColor: Colors.surfaceContainer,
+    flexGrow: 1, flexShrink: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+    minHeight: 44, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.lg, backgroundColor: Colors.surfaceContainer,
     borderWidth: 1.5, borderColor: 'transparent',
   },
   listenBtnActive: { backgroundColor: Colors.secondaryContainer, borderColor: Colors.golden },
@@ -680,6 +664,7 @@ const useStyles = makeStyles(Colors => StyleSheet.create({
   },
   optionLetterWrong: { backgroundColor: Colors.surfaceContainerLowest },
   optionLetterText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
+  optionLetterTextChosen: { color: Colors.onGolden },
   optionText: { flex: 1, fontSize: 16, fontWeight: '600', color: Colors.primary, lineHeight: 22 },
   optionTextWrong: { color: Colors.onErrorContainer },
   feedbackHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },

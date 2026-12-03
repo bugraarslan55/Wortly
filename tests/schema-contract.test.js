@@ -55,7 +55,8 @@ function parseTables(sql) {
   return tables;
 }
 const TABLES = parseTables(allSql);
-// Sonradan eklenen CHECK kısıtları (ör. B2 seviyesi) şema denetimine yansıtılır.
+// Sonradan eklenen `alter table … add constraint … check (kolon in (…))` kuralları (migration sırasıyla) satır içi CHECK'in yerine geçer;
+// böylece ileriye dönük migration'larla genişletilen izinli değerler (ör. profiles.level'a B2) şema denetimine yansır.
 for (const m of allSql.matchAll(/alter\s+table\s+public\.(\w+)\s+add\s+constraint\s+\w+\s+check\s*\(\s*(\w+)\s+in\s*\(([^)]*)\)\s*\)/gi)) {
   if (TABLES[m[1]]) TABLES[m[1]].checks[m[2]] = m[3].split(',').map(v => v.trim().replace(/^'|'$/g, ''));
 }
@@ -103,12 +104,20 @@ const csv = (text) => text.split(',').map(s => s.trim()).filter(Boolean);
 const stringConst = (name) => store.match(new RegExp(`const ${name} = '([^']*)'`))[1];
 const unionValues = (typeName) => Array.from(read('types', 'index.ts').match(new RegExp(`export type ${typeName} = ([^;]*);`))[1].matchAll(/'([^']*)'/g)).map(m => m[1]);
 
-test('migration dosyaları zaman damgasına göre sıralı ve benzersiz; beklenen 8 dosya var', () => {
-  assert.equal(migrationFiles.length, 8);
+test('migration dosyaları zaman damgasına göre sıralı ve benzersiz; beklenen 9 dosya var', () => {
+  assert.equal(migrationFiles.length, 9);
   const stamps = migrationFiles.map(f => f.split('_')[0]);
   assert.deepEqual([...stamps].sort(), stamps);
   assert.equal(new Set(stamps).size, stamps.length);
   assert.ok(stamps.every(s => /^\d{14}$/.test(s)));
+});
+
+test('uygulanmış tombstone migration değişmez; yarış kilidi ayrı migration ile eklenir', () => {
+  const base = sqlOf('20261101090000_user_word_tombstones.sql');
+  const patch = sqlOf('20261115090000_user_word_tombstone_serialization.sql');
+  assert.doesNotMatch(base, /pg_advisory_xact_lock/);
+  assert.equal((patch.match(/pg_advisory_xact_lock\(/g) || []).length, 2);
+  assert.match(patch, /from public\.user_words w[\s\S]*?for update;[\s\S]*?pg_advisory_xact_lock/);
 });
 
 test('uygulamanın kullandığı her tablo migration\'larda tanımlı; kod dışı tek tablo tombstone (tetikleyiciyle dolar)', () => {
@@ -244,11 +253,10 @@ test('eski üç tabloda (profiles/user_words/study_sessions) anon için açık R
   }
 });
 
-test('hesap silme: uygulamada hesap silme akışı yok (App Store 5.1.1(v) için gerekli olabilir) — mevcut durumun kaydı', () => {
-  const files = ['app', 'components', 'store', 'utils'].flatMap(dir => {
-    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-    return walk(path.join(ROOT, dir));
-  });
-  const hasDeletion = files.some(f => /deleteUser|hesabı sil|delete.?account/i.test(fs.readFileSync(f, 'utf8')));
-  assert.equal(hasDeletion, false, 'Hesap silme eklenirse bu test ve docs/supabase-schema-and-safety.md güncellenmeli');
+test('hesap silme sözleşmesi: auth.users\'a bağlı HER tablo ON DELETE CASCADE kullanır (Edge Function yalnızca kullanıcıyı siler)', () => {
+  const references = allSql.match(/references auth\.users\(id\)[^,\n)]*/gi) ?? [];
+  assert.ok(references.length >= 6, 'profiles, user_words, study_sessions, tombstones, progress, scenario_results');
+  for (const reference of references) assert.match(reference, /on delete cascade/i, reference);
+  // Sunucu işlevi var; service_role istemci kodunda yok (ayrıntılı denetim: tests/account-deletion.test.js).
+  assert.ok(fs.existsSync(path.join(ROOT, 'supabase', 'functions', 'delete-account', 'handler.ts')));
 });

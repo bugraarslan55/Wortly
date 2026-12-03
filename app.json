@@ -10,9 +10,11 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.wortly.app",
-      "buildNumber": "6",
+      "buildNumber": "15",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Wortly, fotoğraf seçme özelliği kullanıldığında seçtiğin fotoğrafa erişmek için fotoğraf arşivine erişir.",
+        "NSSpeechRecognitionUsageDescription": "Wortly, senaryolarda Almanca cevabını sesle söylediğinde konuşmanı yazıya çevirmek için konuşma tanımayı kullanır. Tanıma yalnızca cihazında yapılır; ses ve metin cihazından çıkmaz."
       }
     },
     "android": {
@@ -35,15 +37,7 @@
         }
       ],
       "expo-status-bar",
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "enableSceneSupport": true
-          }
-        }
-      ],
-      "expo-image",
+      "expo-build-properties",
       [
         "expo-splash-screen",
         {
@@ -62,10 +56,11 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Wortly, Almanca telaffuzunu kaydedip tekrar dinleyebilmen için mikrofonuna erişmek istiyor."
+          "microphonePermission": "Wortly mikrofonu Almanca telaffuzunu kaydetmek ve senaryolarda Almanca cevap vermek için kullanır. Sesli cevap tanıması cihazında yapılır."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

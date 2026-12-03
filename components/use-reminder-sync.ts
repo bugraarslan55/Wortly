@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 import { useUserStore, useWordStore } from '../store';
 import { replanReminders } from '../utils/reminder-sync';
 import { shouldReplanOnAppState } from '../utils/reminder-guard';
@@ -24,7 +24,8 @@ export function useReminderSync(userId: string | null, enabled: boolean) {
   const dailyGoal = useUserStore(state => state.profile?.dailyGoal);
   const streak = useUserStore(state => state.profile?.streak);
   const lastStudyDate = useUserStore(state => state.profile?.lastStudyDate);
-  const appState = useRef<AppStateStatus>(AppState.currentState);
+  // RN 0.88: AppState.currentState başlangıçta null/undefined olabilir ve `string` olarak tiplenir.
+  const appState = useRef<string | null | undefined>(AppState.currentState);
 
   useEffect(() => {
     if (userId) setReminderOwner(userId);

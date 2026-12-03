@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type ScrollViewInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton, SecondaryButton } from '../../components/ui';
@@ -20,7 +20,7 @@ export default function GrammarLessonScreen() {
   const profileLevel = useUserStore(state => state.profile?.level);
   const userLevel: Level = toGrammarLevel(profileLevel);
   const [quiz, setQuiz] = useState<GrammarQuizState | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => { setQuiz(null); }, [lessonId]);
 

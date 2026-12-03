@@ -100,6 +100,6 @@ export function createSerialQueue() {
 }
 
 /** Uygulama durumu geçişinde yeniden planlama gerekir mi? (arka plan/pasif → öne geliş) */
-export function shouldReplanOnAppState(previous: string, next: string): boolean {
+export function shouldReplanOnAppState(previous: string | null | undefined, next: string): boolean {
   return next === 'active' && previous !== 'active';
 }

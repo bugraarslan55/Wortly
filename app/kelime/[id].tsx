@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
 } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useWordStore } from '../../store';
@@ -45,8 +46,8 @@ export default function KelimeDetayScreen() {
   const word = words.find(candidate => candidate.id === id) || builtInWord;
   // Konu kelimelerinin seviyesi reviewStates'te tutulur (kelime nesnesinde hep 0'dır).
   const masteryLevel = word ? getReviewState(word, reviewStates).masteryLevel : 0;
-  const germanInputRef = useRef<TextInput>(null);
-  const turkishInputRef = useRef<TextInput>(null);
+  const germanInputRef = useRef<TextInputInstance>(null);
+  const turkishInputRef = useRef<TextInputInstance>(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [german, setGerman] = useState(word?.german || '');
@@ -236,6 +237,9 @@ export default function KelimeDetayScreen() {
                         setArticle(art);
                         setErrors(current => ({ ...current, duplicate: undefined }));
                       }}
+                      accessibilityRole="button"
+                      accessibilityLabel={art ? `Artikel ${art}` : 'Artikel yok'}
+                      accessibilityState={{ selected: isActive }}
                     >
                       <Text style={[styles.articleBtnText, isActive && { color: palette.foreground }]}>
                         {art || 'Yok'}
@@ -399,7 +403,7 @@ const useStyles = makeStyles(Colors => StyleSheet.create({
   editForm: { width: '100%', gap: Spacing.sm },
   editLabel: { fontSize: 13, fontWeight: '600', color: Colors.primary },
   articleRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
-  articleBtn: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceContainer, borderRadius: 10, borderWidth: 1.5, borderColor: 'transparent' },
+  articleBtn: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceContainer, borderRadius: 10, borderWidth: 1.5, borderColor: 'transparent' },
   articleBtnText: { fontSize: 13, fontWeight: '600', color: Colors.onSurfaceVariant },
   editInput: { backgroundColor: Colors.surfaceContainer, borderRadius: 12, padding: Spacing.md, fontSize: 15, color: Colors.primary },
   editInputError: { borderWidth: 1.5, borderColor: Colors.error, backgroundColor: Colors.errorContainer },
