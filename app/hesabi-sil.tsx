@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { AppIcon } from '../components/app-icon';
@@ -31,6 +31,7 @@ export default function DeleteAccountScreen() {
   const session = useAuthStore(state => state.session);
   const deleteAccount = useAuthStore(state => state.deleteAccount);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const email = session?.user?.email ?? '';
@@ -40,12 +41,18 @@ export default function DeleteAccountScreen() {
     busyRef.current = true;
     setBusy(true);
     const userId = session?.user?.id;
+    const typed = password;
+    // Şifre yalnızca bu denemede kullanılır; her denemeden sonra ekrandan temizlenir.
+    setPassword('');
     try {
-      const result = await deleteAccount();
+      const result = await deleteAccount(typed);
       if (!result.ok) {
         // Hesap ve veriler silinmedi: bildirim planını yeniden kur ve kullanıcıyı bilgilendir.
         if (userId) void replanReminders(userId);
-        Alert.alert('Hesap silinemedi', result.message);
+        Alert.alert(
+          result.reason === 'wrong-password' ? 'Şifre doğrulanamadı' : 'Hesap silinemedi',
+          result.message,
+        );
         return;
       }
       router.replace('/auth' as any);
@@ -62,7 +69,7 @@ export default function DeleteAccountScreen() {
   };
 
   const handleDelete = () => {
-    if (!acknowledged || busyRef.current) return;
+    if (!acknowledged || !password || busyRef.current) return;
     Alert.alert(
       'Hesabı kalıcı olarak sil?',
       'Hesabın ve tüm verilerin silinecek. Bu işlem geri alınamaz. İnternet bağlantısı gerekir.',
@@ -127,10 +134,30 @@ export default function DeleteAccountScreen() {
           </Text>
         </TouchableOpacity>
 
+        <View style={styles.passwordBlock}>
+          <Text style={styles.passwordLabel}>Devam etmek için şifreni gir</Text>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Şifren"
+            placeholderTextColor={colors.outline}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            editable={!busy}
+            style={styles.passwordInput}
+            accessibilityLabel="Şifre"
+            accessibilityHint="Hesabını silmek için mevcut şifreni yaz"
+            returnKeyType="done"
+          />
+        </View>
+
         <SecondaryButton
           label={busy ? 'Siliniyor…' : 'Hesabımı Sil'}
           onPress={handleDelete}
-          disabled={!acknowledged || busy}
+          disabled={!acknowledged || !password || busy}
           tone="danger"
           accessibilityHint="Son bir onay istenir; ardından hesabın kalıcı olarak silinir"
         />
@@ -166,6 +193,12 @@ const useStyles = makeStyles(Colors => StyleSheet.create({
   },
   checkBoxOn: { backgroundColor: Colors.error, borderColor: Colors.error },
   checkText: { flex: 1, fontSize: 14, lineHeight: 20, color: Colors.primary },
+  passwordBlock: { gap: Spacing.xs },
+  passwordLabel: { fontSize: 14, fontWeight: '600', color: Colors.primary },
+  passwordInput: {
+    minHeight: 48, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: Colors.outlineVariant,
+    backgroundColor: Colors.surfaceContainerLowest, paddingHorizontal: Spacing.md, fontSize: 16, color: Colors.primary,
+  },
   busyText: { fontSize: 13, lineHeight: 18, color: Colors.onSurfaceVariant, textAlign: 'center' },
   footnote: { fontSize: 12, lineHeight: 17, color: Colors.onSurfaceVariant, textAlign: 'center' },
 }));

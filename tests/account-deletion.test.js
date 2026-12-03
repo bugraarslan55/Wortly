@@ -152,10 +152,11 @@ test('sunucu: onay değeri istemciyle aynı; service_role yalnızca ortam deği�
 
 // ─── İstemci akışı (utils/account-deletion.ts) ────────────────────────────────
 
-function flow({ online = true, remote = async () => ({ ok: true }), wipe = async () => {}, end = async () => {} } = {}) {
+function flow({ online = true, reauth = async () => ({ ok: true }), remote = async () => ({ ok: true }), wipe = async () => {}, end = async () => {} } = {}) {
   const log = [];
   const deps = {
     isOnline: async () => { log.push('online?'); return online; },
+    reauthenticate: async () => { log.push('reauth'); return reauth(); },
     revokeOwner: () => log.push('revoke'),
     restoreOwner: (id) => log.push(`restore:${id}`),
     remoteDelete: async () => { log.push('remote'); return remote(); },
@@ -187,7 +188,7 @@ test('akış: başarılı silme sırası — sahiplik, sunucu, yalnızca o hesab
   const { log, deps } = flow();
   const result = await D.runAccountDeletion(A, deps);
   assert.deepEqual(result, { ok: true, localCleanupFailed: false });
-  assert.deepEqual(log, ['online?', 'revoke', 'remote', `wipe:${A}`, 'end', 'clear']);
+  assert.deepEqual(log, ['online?', 'reauth', 'revoke', 'remote', `wipe:${A}`, 'end', 'clear']);
 });
 
 test('akış: sunucu silmesi başarısızsa yerel veri/oturum KORUNUR ve bildirim sahipliği geri yüklenir', async () => {
@@ -197,18 +198,18 @@ test('akış: sunucu silmesi başarısızsa yerel veri/oturum KORUNUR ve bildiri
     assert.equal(result.ok, false);
     assert.equal(result.reason, reason);
     assert.equal(result.message, D.ACCOUNT_DELETION_MESSAGES[reason]);
-    assert.deepEqual(log, ['online?', 'revoke', 'remote', `restore:${A}`], reason);
+    assert.deepEqual(log, ['online?', 'reauth', 'revoke', 'remote', `restore:${A}`], reason);
   }
   const thrown = flow({ remote: async () => { throw new Error('boom'); } });
   assert.equal((await D.runAccountDeletion(A, thrown.deps)).reason, 'network');
-  assert.deepEqual(thrown.log, ['online?', 'revoke', 'remote', `restore:${A}`]);
+  assert.deepEqual(thrown.log, ['online?', 'reauth', 'revoke', 'remote', `restore:${A}`]);
 });
 
 test('akış: sunucuda silindikten sonra yerel temizlik/oturum kaydı hatası oturumu yine kapatır ve bildirilir', async () => {
   const { log, deps } = flow({ wipe: async () => { throw new Error('disk'); }, end: async () => { throw new Error('auth'); } });
   const result = await D.runAccountDeletion(A, deps);
   assert.deepEqual(result, { ok: true, localCleanupFailed: true });
-  assert.deepEqual(log, ['online?', 'revoke', 'remote', `wipe:${A}`, 'end', 'clear']);
+  assert.deepEqual(log, ['online?', 'reauth', 'revoke', 'remote', `wipe:${A}`, 'end', 'clear']);
 });
 
 test('akış: ağ mesajı sonucun belirsiz olduğunu dürüstçe söyler; diğer hata mesajları verinin durduğunu söyler', () => {
@@ -366,8 +367,8 @@ test('ekran: profilde "Hesabımı Sil" girişi, onay kutusu, son uyarı ve başa
   assert.match(read('app/_layout.tsx'), /name="hesabi-sil"/);
   const screen = read('app/hesabi-sil.tsx');
   for (const pattern of [
-    /accessibilityRole="checkbox"/, /disabled=\{!acknowledged \|\| busy\}/, /Hesabı kalıcı olarak sil\?/, /geri alınamaz/i,
-    /İnternet bağlantısı gerekir/, /deleteAccount\(\)/, /replanReminders\(userId\)/, /router\.replace\('\/auth' as any\)/,
+    /accessibilityRole="checkbox"/, /disabled=\{!acknowledged \|\| !password \|\| busy\}/, /Hesabı kalıcı olarak sil\?/, /geri alınamaz/i,
+    /İnternet bağlantısı gerekir/, /deleteAccount\(typed\)/, /replanReminders\(userId\)/, /router\.replace\('\/auth' as any\)/,
     /Hesap silinemedi/,
   ]) assert.match(screen, pattern);
   // Çift dokunma tek istek: meşgulken ikinci silme başlamaz.
@@ -377,4 +378,75 @@ test('ekran: profilde "Hesabımı Sil" girişi, onay kutusu, son uyarı ve başa
 test('tsconfig yalnızca Deno giriş dosyasını dışarıda bırakır; handler.ts tür denetiminde kalır', () => {
   const config = JSON.parse(read('tsconfig.json'));
   assert.deepEqual(config.exclude, ['node_modules', 'supabase/functions/**/index.ts']);
+});
+
+// ─── Şifre ile yeniden doğrulama (son kullanıcı onayından sonra, silmeden önce) ─────────────────────────────
+
+const signInOk = (id = A) => async () => ({ data: { user: { id } }, error: null });
+const signInErr = (error) => async () => ({ data: null, error });
+
+test('yeniden doğrulama: doğru şifre + aynı hesap → ok', async () => {
+  const result = await D.verifyRecentPassword({ email: 'a@x.dev', password: 'p', expectedUserId: A, signIn: signInOk(A) });
+  assert.deepEqual(result, { ok: true });
+});
+
+test('yeniden doğrulama: yanlış şifre, hız sınırı ve belirsiz hatalar doğru nedenle reddedilir', async () => {
+  const input = (signIn) => ({ email: 'a@x.dev', password: 'p', expectedUserId: A, signIn });
+  assert.deepEqual(await D.verifyRecentPassword(input(signInErr({ code: 'invalid_credentials', status: 400 }))), { ok: false, reason: 'wrong-password' });
+  assert.deepEqual(await D.verifyRecentPassword(input(signInErr({ status: 429 }))), { ok: false, reason: 'reauth-limited' });
+  assert.deepEqual(await D.verifyRecentPassword(input(signInErr({ code: 'over_request_rate_limit' }))), { ok: false, reason: 'reauth-limited' });
+  assert.deepEqual(await D.verifyRecentPassword(input(signInErr({ status: 500 }))), { ok: false, reason: 'reauth-unavailable' });
+  assert.deepEqual(await D.verifyRecentPassword(input(async () => { throw new Error('offline'); })), { ok: false, reason: 'reauth-unavailable' });
+});
+
+test('yeniden doğrulama: şifre DOĞRU ama başka bir hesaba aitse reddedilir (oturum değişmez, silme yapılmaz)', async () => {
+  const result = await D.verifyRecentPassword({ email: 'a@x.dev', password: 'p', expectedUserId: A, signIn: signInOk(B) });
+  assert.deepEqual(result, { ok: false, reason: 'wrong-password' });
+});
+
+test('yeniden doğrulama: boş şifre veya kimliksiz oturum ağ çağrısı yapmadan reddedilir', async () => {
+  let calls = 0;
+  const signIn = async () => { calls += 1; return { data: { user: { id: A } }, error: null }; };
+  assert.equal((await D.verifyRecentPassword({ email: 'a@x.dev', password: '', expectedUserId: A, signIn })).ok, false);
+  assert.equal((await D.verifyRecentPassword({ email: 'a@x.dev', password: 'p', expectedUserId: '', signIn })).ok, false);
+  assert.equal(calls, 0);
+});
+
+test('akış: yeniden doğrulama başarısızsa HİÇBİR şey değişmez (sahiplik, sunucu, yerel veri, oturum)', async () => {
+  for (const reason of ['wrong-password', 'reauth-limited', 'reauth-unavailable']) {
+    const { log, deps } = flow({ reauth: async () => ({ ok: false, reason }) });
+    const result = await D.runAccountDeletion(A, deps);
+    assert.deepEqual(result, { ok: false, reason, message: D.ACCOUNT_DELETION_MESSAGES[reason] });
+    assert.deepEqual(log, ['online?', 'reauth'], reason);
+  }
+});
+
+test('akış: yeniden doğrulama fırlatırsa reauth-unavailable sayılır ve silme başlamaz', async () => {
+  const { log, deps } = flow({ reauth: async () => { throw new Error('x'); } });
+  assert.equal((await D.runAccountDeletion(A, deps)).reason, 'reauth-unavailable');
+  assert.deepEqual(log, ['online?', 'reauth']);
+});
+
+test('yeniden doğrulama: yeni hata mesajları boş değil ve şifreyi/e-postayı yansıtmaz', () => {
+  for (const reason of ['wrong-password', 'reauth-limited', 'reauth-unavailable']) {
+    const message = D.ACCOUNT_DELETION_MESSAGES[reason];
+    assert.ok(message.length > 20, reason);
+    assert.doesNotMatch(message, /@/, reason);
+  }
+});
+
+test('ekran ve store: şifre alanı var, şifre olmadan silme başlamaz, şifre yalnızca çağrıya geçer ve geçici istemci kullanılır', () => {
+  const screen = read('app/hesabi-sil.tsx');
+  assert.match(screen, /secureTextEntry/);
+  assert.match(screen, /disabled=\{!acknowledged \|\| !password \|\| busy\}/);
+  assert.match(screen, /if \(!acknowledged \|\| !password \|\| busyRef\.current\) return;/);
+  assert.match(screen, /deleteAccount\(typed\)/);
+  assert.match(screen, /setPassword\(''\)/, 'şifre her denemeden sonra temizlenmeli');
+  const store = read('store/auth.ts');
+  assert.match(store, /createReauthClient\(\)/);
+  assert.match(store, /verifyRecentPassword\(\{/);
+  assert.match(store, /scope: 'local'/);
+  const client = read('utils/supabase.ts');
+  assert.match(client, /export function createReauthClient/);
+  assert.match(client, /persistSession: false, autoRefreshToken: false/);
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, TextInput } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
 import { AuthLayout } from '../../components/auth-layout';
@@ -28,7 +29,7 @@ export default function ResetPasswordScreen() {
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<'error' | 'success' | null>(null);
-  const passwordAgainRef = useRef<TextInput>(null);
+  const passwordAgainRef = useRef<TextInputInstance>(null);
   const submittingRef = useRef(false);
 
   const handleSubmit = async () => {

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useSessionStore, useUserStore } from '../../store';
 import { useGermanSpeech } from '../../utils/use-german-speech';
 import { useAuthStore } from '../../store/auth';
@@ -10,9 +10,10 @@ import {
 } from '../../constants/scenarios';
 import {
   answerOption, buildHistory, buildOptions, canContinue as canContinueStep, ChoiceMap, choiceOutcome, createNavigationLock,
-  createOnceGuard, EMPTY_PROGRESS, isLastReviewStep, isPlayableScenario, isReply, learnedPhrases, missedStepIndexes, needsExitConfirm, Option, ProgressMap, ReviewRun, reviewNext,
+  createOnceGuard, EMPTY_PROGRESS, isLastReviewStep, isPlayableScenario, isReply, learnedPhrases, missedStepIndexes, Option, ProgressMap, ReviewRun, reviewNext,
   reviewPrevious, reviewStepIndex, scoreScenario, startReview,
 } from '../../utils/scenario-engine';
+import { createExitPrompt, shouldPreventExit } from '../../utils/scenario-exit';
 import { Spacing, BorderRadius, Shadows } from '../../constants/theme';
 import { makeStyles, useColors } from '../../hooks/use-theme';
 import { Level } from '../../types';
@@ -105,7 +106,6 @@ function ListenButtons({
 function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) {
   const styles = useStyles();
   const colors = useColors();
-  const navigation = useNavigation();
   const [round, setRound] = useState(0);
   const [mainIndex, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -124,7 +124,12 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
   const { speak: speakText, stop: stopSpeech, speakingRate: speakingMode } = useGermanSpeech();
   const savedRounds = useRef(createOnceGuard<number>());
   const nextLock = useRef(createNavigationLock(NEXT_LOCK_MS));
-  const exitAlertOpenRef = useRef(false);
+  // Kullanıcı "Çık"ı onayladı: çıkış engeli kalkar (kancanın `preventRemove` değeri ile engelleme durumu senkron kalır).
+  const [leaving, setLeaving] = useState(false);
+  const exitPrompt = useRef(createExitPrompt({
+    alert: (title, message, buttons, options) => Alert.alert(title, message, buttons, options),
+    leave: () => setLeaving(true),
+  }));
   const { session } = useAuthStore();
   const { saveScenarioResult } = useSessionStore();
 
@@ -162,36 +167,8 @@ function ScenarioPlayer({ scenario, onExit }: { scenario: Scenario; onExit: () =
   const score = scoreScenario(steps, progress);
 
   // Yarıda çıkış (geri düğmesi, kaydırma hareketi, başlık geri okları): ilerleme varsa onay iste.
-  const confirmRef = useRef(false);
-  confirmRef.current = needsExitConfirm(progress, finished);
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (event) => {
-      if (!confirmRef.current || exitAlertOpenRef.current) {
-        if (confirmRef.current) event.preventDefault();
-        return;
-      }
-      event.preventDefault();
-      exitAlertOpenRef.current = true;
-      Alert.alert(
-        'Senaryodan çıkılsın mı?',
-        'Şu ana kadarki ilerlemen kaydedilmez. Senaryoyu baştan çalışabilirsin.',
-        [
-          { text: 'Devam et', style: 'cancel', onPress: () => { exitAlertOpenRef.current = false; } },
-          {
-            text: 'Çık',
-            style: 'destructive',
-            onPress: () => {
-              exitAlertOpenRef.current = false;
-              confirmRef.current = false;
-              navigation.dispatch(event.data.action);
-            },
-          },
-        ],
-        { cancelable: true, onDismiss: () => { exitAlertOpenRef.current = false; } },
-      );
-    });
-    return unsubscribe;
-  }, [navigation]);
+  // Engellenen çıkış `exitPrompt` ile onaya sunulur; "Çık" engeli kaldırıp eylemi `repeat()` ile sürdürür (SDK 58'de eski çıkış-öncesi olay yok).
+  usePreventRemove(shouldPreventExit(progress, finished, leaving), exitPrompt.current);
 
   useEffect(() => {
     if (!finished || !session?.user.id) return;

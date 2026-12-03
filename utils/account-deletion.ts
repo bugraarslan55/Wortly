@@ -10,9 +10,16 @@
 /** Sunucu işlevine gönderilen bilinçli onay (supabase/functions/delete-account/handler.ts ile aynı olmalı). */
 export const ACCOUNT_DELETE_CONFIRM_VALUE = 'DELETE_MY_ACCOUNT';
 
-export type AccountDeletionFailure = 'no-session' | 'offline' | 'network' | 'unauthorized' | 'unavailable' | 'server';
+/** Silmeden önce şifre doğrulamasının sonucu. Doğrulama başarısızsa hiçbir yerel veya sunucu değişikliği yapılmaz. */
+export type ReauthFailure = 'wrong-password' | 'reauth-limited' | 'reauth-unavailable';
 
-export type RemoteDeleteResult = { ok: true } | { ok: false; reason: Exclude<AccountDeletionFailure, 'no-session' | 'offline'> };
+type RemoteFailure = 'network' | 'unauthorized' | 'unavailable' | 'server';
+
+export type AccountDeletionFailure = 'no-session' | 'offline' | ReauthFailure | RemoteFailure;
+
+export type RemoteDeleteResult = { ok: true } | { ok: false; reason: RemoteFailure };
+
+export type ReauthResult = { ok: true } | { ok: false; reason: ReauthFailure };
 
 export const ACCOUNT_DELETION_MESSAGES: Record<AccountDeletionFailure, string> = {
   'no-session': 'Oturum bulunamadı. Çıkış yapıp tekrar giriş yap ve yeniden dene.',
@@ -22,6 +29,9 @@ export const ACCOUNT_DELETION_MESSAGES: Record<AccountDeletionFailure, string> =
   unauthorized: 'Oturumun doğrulanamadı. Çıkış yapıp tekrar giriş yap ve yeniden dene. Hesabın ve verilerin olduğu gibi duruyor.',
   unavailable: 'Hesap silme hizmetine şu an ulaşılamıyor. Biraz sonra tekrar dene. Hesabın ve verilerin olduğu gibi duruyor.',
   server: 'Hesap silinemedi. Biraz sonra tekrar dene. Hesabın ve verilerin olduğu gibi duruyor.',
+  'wrong-password': 'Şifre doğrulanamadı. Şifreni kontrol edip tekrar dene. Hesabın ve verilerin olduğu gibi duruyor.',
+  'reauth-limited': 'Çok fazla deneme yapıldı. Bir süre bekleyip tekrar dene. Hesabın ve verilerin olduğu gibi duruyor.',
+  'reauth-unavailable': 'Şifre doğrulanamadı; bağlantı ya da doğrulama hizmeti sorunu var. Hesabın ve verilerin olduğu gibi duruyor.',
 };
 
 /** Hesap sunucuda silindi ama yerel temizlik tamamlanamadıysa kullanıcıya gösterilir (tüm yerel verilerin silinmediğini açıkça söyler). */
@@ -31,6 +41,11 @@ export const ACCOUNT_DELETED_LOCAL_INCOMPLETE_MESSAGE =
 export interface AccountDeletionDeps {
   /** Sunucuya ulaşılabiliyor mu? false ise hiçbir şey başlamaz. */
   isOnline(): Promise<boolean>;
+  /**
+   * Kullanıcının şifresini, oturumdaki hesaba karşı yeniden doğrular. Uygulamanın oturumunu DEĞİŞTİRMEZ.
+   * Asla fırlatmamalıdır; fırlatırsa 'reauth-unavailable' sayılır.
+   */
+  reauthenticate(): Promise<ReauthResult>;
   /** Süren bildirim planlamalarını anında geçersiz kılar. */
   revokeOwner(): void;
   /** Silme başarısız: aynı kullanıcı için yeni bir bildirim sahiplik dönemi başlatır. */
@@ -66,6 +81,15 @@ export async function runAccountDeletion(
   }
   if (!online) return failure('offline');
 
+  // Şifre doğrulaması yerel veya sunucu değişikliğinden ÖNCE yapılır: başarısızsa hiçbir şey değişmez.
+  let reauth: ReauthResult;
+  try {
+    reauth = await deps.reauthenticate();
+  } catch {
+    reauth = { ok: false, reason: 'reauth-unavailable' };
+  }
+  if (!reauth.ok) return failure(reauth.reason);
+
   deps.revokeOwner();
 
   let remote: RemoteDeleteResult;
@@ -93,6 +117,46 @@ export async function runAccountDeletion(
     deps.clearSession();
   }
   return { ok: true, localCleanupFailed };
+}
+
+// ─── Şifre ile yeniden doğrulama ────────────────────────────────────────────────────────────────────────
+
+export interface ReauthSignInResponse {
+  data?: { user?: { id?: string } | null } | null;
+  error?: { status?: number; code?: string } | null;
+}
+
+/**
+ * Şifreyi oturumdaki hesaba karşı doğrular. `signIn` geçici (kalıcı olmayan) bir istemci üzerinden çağrılır; böylece
+ * uygulamanın oturumu, depolaması ve bildirimleri etkilenmez. Şifre başka bir hesaba aitse (kimlik eşleşmez) reddedilir.
+ * Şifre hiçbir yere yazılmaz; yalnızca bu çağrı süresince bellekte kalır.
+ */
+export async function verifyRecentPassword(input: {
+  email: string;
+  password: string;
+  expectedUserId: string;
+  signIn: (email: string, password: string) => Promise<ReauthSignInResponse>;
+}): Promise<ReauthResult> {
+  if (!input.email || !input.password || !input.expectedUserId) return { ok: false, reason: 'wrong-password' };
+  let response: ReauthSignInResponse;
+  try {
+    response = await input.signIn(input.email, input.password);
+  } catch {
+    return { ok: false, reason: 'reauth-unavailable' };
+  }
+  const error = response.error;
+  if (error) {
+    if (error.code === 'over_request_rate_limit' || error.code === 'over_email_send_rate_limit' || error.status === 429) {
+      return { ok: false, reason: 'reauth-limited' };
+    }
+    if (error.code === 'invalid_credentials' || error.status === 400 || error.status === 401) {
+      return { ok: false, reason: 'wrong-password' };
+    }
+    return { ok: false, reason: 'reauth-unavailable' };
+  }
+  // Şifre doğru ama başka bir hesaba ait: silme yapılmaz.
+  if (response.data?.user?.id !== input.expectedUserId) return { ok: false, reason: 'wrong-password' };
+  return { ok: true };
 }
 
 // ─── Sunucu yanıtının yorumlanması ───────────────────────────────────────────────────────────────────────
