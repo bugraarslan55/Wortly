@@ -61,3 +61,14 @@ Wortly is under active development. Content and learning flows are being expande
 ## License
 
 MIT
+
+
+## Screenshots
+
+A preview of the app in dark and light themes:
+
+| Home dashboard | Topics and B2 vocabulary |
+| --- | --- |
+| ![Wortly home dashboard](./wortly-home-dark.png) | ![Wortly topics](./wortly-topics-light.png) |
+
+These screenshots show the current learning dashboard and the level-based topics experience.
